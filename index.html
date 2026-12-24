@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#d9efff">
+<title>Spielzeug-Rennen</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --bg: #d9efff;
+    --ink: #1d2b4f;
+    --note: #58b368;
+    --note-dark: #2f7d43;
+    --ghost: #a3c4e3;
+    --over: #f5a524;
+    --card: #ffffff;
+    --shelf: #c1dcf4;
+    --accent: #e8508b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--bg); color: var(--ink);
+    font-family: system-ui, sans-serif;
+    overscroll-behavior: none; user-select: none; touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+
+  header { padding: 12px 12px 8px; padding-top: max(12px, env(safe-area-inset-top)); }
+  .bar { display: flex; height: 64px; gap: 3px; }
+  .track { display: flex; gap: 3px; flex: 10000 1 0; min-width: 0; transition: flex-grow .4s; }
+  .note {
+    position: relative; flex: 1; min-width: 0; overflow: hidden;
+    border: 2px dashed var(--ghost); border-radius: 8px;
+  }
+  .note .fill {
+    position: absolute; inset: 0 auto 0 0; width: 100%;
+    background: var(--note); border-radius: 5px;
+    transition: width .4s;
+  }
+  .note span {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 1px 2px var(--note-dark);
+  }
+  .note.empty span { color: var(--ghost); text-shadow: none; }
+  .over {
+    flex: 0 1 0; min-width: 0; border-radius: 8px;
+    background: repeating-linear-gradient(45deg, var(--over) 0 10px, #ffd27a 10px 20px);
+    transition: flex-grow .4s;
+  }
+  .left { margin: 6px 0 0; text-align: center; font-weight: 900; font-size: 3.4rem; line-height: 1.1; }
+  .left small { display: block; font-size: 1.1rem; font-weight: 700; }
+  .left.is-over { color: #c46a00; }
+
+  main { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
+  h2 { margin: 12px 0 8px; font-size: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .hint { margin: 24px 0; text-align: center; font-size: 1.1rem; color: #44557a; }
+  .shelf { margin-top: 16px; padding: 4px 10px 12px; border-radius: 16px; background: var(--shelf); }
+  .shelf .tile { filter: saturate(.5); opacity: .8; }
+
+  .tile {
+    position: relative; aspect-ratio: 1; overflow: hidden;
+    border-radius: 16px; background: var(--card) center / cover;
+    box-shadow: 0 2px 6px #0002; cursor: pointer;
+  }
+  .tile:active { transform: scale(.94); }
+  .tile .gift { position: absolute; inset: 0 0 22px; display: grid; place-items: center; font-size: 2.6rem; }
+  .tile .price {
+    position: absolute; left: 6px; top: 6px; padding: 2px 8px;
+    border-radius: 999px; background: #fff; font-weight: 900; font-size: 1.15rem;
+  }
+  .tile .exact {
+    position: absolute; left: 6px; top: 36px; padding: 1px 6px;
+    border-radius: 999px; background: #fffc; font-size: .7rem;
+  }
+  .tile .strip {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 16px;
+    background: #fff; border-top: 2px solid #fff;
+  }
+  .tile .strip i {
+    display: block; height: 100%;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 calc(var(--ten) - 2px), #fff calc(var(--ten) - 2px) var(--ten)),
+      var(--note);
+  }
+  .tile.fix { animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { box-shadow: 0 0 0 5px var(--over); } }
+  .mini {
+    position: absolute; right: 4px; width: 34px; height: 34px;
+    border-radius: 50%; background: #fffd; font-size: 1rem;
+  }
+  .mini.del { top: 4px; }
+  .mini.cam { top: 42px; }
+
+  footer {
+    display: flex; gap: 8px; padding: 8px 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  footer button { height: 56px; border-radius: 16px; background: var(--card); font-size: 1.3rem; padding: 0 16px; }
+  footer .add { flex: 1; background: var(--accent); color: #fff; font-weight: 800; }
+  body.kid .parent { display: none; }
+
+  .sheet {
+    position: fixed; inset: auto 0 0 0; padding: 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: var(--card); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px #0004;
+  }
+  .sheet[hidden] { display: none; }
+  .amount { text-align: right; font-size: 2.6rem; font-weight: 900; padding: 0 8px 8px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .keys button { height: 58px; border-radius: 14px; background: var(--bg); font-size: 1.6rem; font-weight: 700; }
+  .keys .go { background: var(--note-dark); color: #fff; font-size: 1.1rem; }
+  .keys .close { font-size: 1.1rem; }
+  .keys button:disabled { opacity: .4; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="track" id="track"></div>
+    <div class="over" id="over"></div>
+  </div>
+  <p class="left" id="left"></p>
+</header>
+
+<main>
+  <div class="grid" id="packed"></div>
+  <p class="hint" id="hint">Noch nichts eingepackt 🛒</p>
+  <section class="shelf" id="shelf">
+    <h2>Vielleicht später 💭</h2>
+    <div class="grid" id="parked"></div>
+  </section>
+</main>
+
+<footer>
+  <button class="add parent" data-action="open-keypad">+ Spielzeug</button>
+  <button class="parent" data-action="reset" aria-label="Neues Rennen">🗑️</button>
+  <button data-action="toggle-kid" id="kid-toggle" aria-label="Ansicht wechseln"></button>
+</footer>
+
+<div class="sheet" id="keypad" hidden>
+  <div class="amount" id="amount"></div>
+  <div class="keys">
+    <button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button>
+    <button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button>
+    <button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button>
+    <button data-digit="00">00</button><button data-digit="0">0</button><button data-action="backspace">⌫</button>
+    <button class="close" data-action="close-keypad">Abbrechen</button>
+    <button class="go" data-action="add" data-needs-amount>✓ Rein</button>
+    <button class="go" data-action="add-with-photo" data-needs-amount>📷 Mit Foto</button>
+  </div>
+</div>
+
+<input type="file" accept="image/*" capture="environment" id="camera" hidden>
+
+<script>
+const BUDGET = 10000
+const NOTE = 1000
+const STORAGE_KEY = 'toyrace.v1'
+const PHOTO_EDGE = 640
+const NEARLY_DONE = 300
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+const $ = id => document.getElementById(id)
+
+const emptyState = { items: [], kid: false }
+const loadState = () => {
+  try { return { ...emptyState, ...JSON.parse(localStorage.getItem(STORAGE_KEY)) } }
+  catch { return emptyState }
+}
+
+const addItem = (state, item) => ({ ...state, items: [...state.items, item] })
+const updateItem = (state, id, change) =>
+  ({ ...state, items: state.items.map(item => item.id === id ? { ...item, ...change(item) } : item) })
+const removeItem = (state, id) => ({ ...state, items: state.items.filter(item => item.id !== id) })
+const spent = state => state.items.filter(item => item.packed).reduce((sum, item) => sum + item.cents, 0)
+
+const db = new Promise((resolve, reject) => {
+  const request = indexedDB.open('toyrace', 1)
+  request.onupgradeneeded = () => request.result.createObjectStore('photos')
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error)
+})
+const photoStore = async (mode, run) => {
+  const store = (await db).transaction('photos', mode).objectStore('photos')
+  return new Promise((resolve, reject) => {
+    const request = run(store)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+const downscale = async file => {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, PHOTO_EDGE / Math.max(bitmap.width, bitmap.height))
+  const canvas = Object.assign(document.createElement('canvas'), {
+    width: Math.round(bitmap.width * scale),
+    height: Math.round(bitmap.height * scale),
+  })
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8))
+}
+
+let state = loadState()
+let keypadCents = 0
+let photoTargetId = null
+const photoUrls = new Map()
+
+const commit = next => {
+  state = next
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+  render()
+}
+
+const hueOf = id => parseInt(id.slice(0, 6), 16) % 360
+
+const tileHtml = (item, over) => {
+  const url = photoUrls.get(item.id)
+  const background = url ? `background-image:url(${url})` : `background-color:hsl(${hueOf(item.id)} 80% 85%)`
+  const fixesOverspend = item.packed && over > 0 && item.cents >= over
+  const stripWidth = Math.min(100, item.cents / BUDGET * 100)
+  const tenWidth = Math.min(100, NOTE / item.cents * 100)
+  return `
+    <div class="tile ${fixesOverspend ? 'fix' : ''}" data-action="toggle-packed" data-id="${item.id}" style="${background}">
+      ${url ? '' : '<span class="gift">🎁</span>'}
+      <span class="price">${Math.ceil(item.cents / 100)} €</span>
+      <span class="exact parent">${euro.format(item.cents / 100)}</span>
+      <span class="strip"><i style="width:${stripWidth}%;--ten:${tenWidth}%"></i></span>
+      <button class="mini del parent" data-action="remove" data-id="${item.id}" aria-label="Löschen">✕</button>
+      <button class="mini cam parent" data-action="photo" data-id="${item.id}" aria-label="Foto">📷</button>
+    </div>`
+}
+
+const leftHtml = remaining => {
+  if (remaining < 0) return `${Math.ceil(-remaining / 100)} € zu viel<small>Was kommt wieder raus?</small>`
+  const euros = Math.floor(remaining / 100)
+  if (remaining < NEARLY_DONE && state.items.length) return `noch ${euros} €<small>Fast perfekt! 🎉</small>`
+  return `noch ${euros} €`
+}
+
+const render = () => {
+  const remaining = BUDGET - spent(state)
+  const over = Math.max(0, -remaining)
+
+  $('track').style.flexGrow = BUDGET
+  $('over').style.flexGrow = over
+  ;[...$('track').children].forEach((note, index) => {
+    const filled = Math.max(0, Math.min(1, (remaining - index * NOTE) / NOTE))
+    note.firstElementChild.style.width = `${filled * 100}%`
+    note.classList.toggle('empty', filled < 0.5)
+  })
+
+  $('left').innerHTML = leftHtml(remaining)
+  $('left').classList.toggle('is-over', over > 0)
+
+  const packed = state.items.filter(item => item.packed)
+  const parked = state.items.filter(item => !item.packed)
+  $('packed').innerHTML = packed.map(item => tileHtml(item, over)).join('')
+  $('parked').innerHTML = parked.map(item => tileHtml(item, over)).join('')
+  $('hint').hidden = packed.length > 0
+  $('shelf').hidden = parked.length === 0
+
+  document.body.classList.toggle('kid', state.kid)
+  $('kid-toggle').textContent = state.kid ? '🔧' : '👧'
+}
+
+const renderKeypad = () => {
+  $('amount').textContent = euro.format(keypadCents / 100)
+  document.querySelectorAll('[data-needs-amount]').forEach(button => { button.disabled = keypadCents === 0 })
+}
+
+const openCamera = id => {
+  photoTargetId = id
+  $('camera').click()
+}
+
+const addFromKeypad = () => {
+  const item = { id: crypto.randomUUID().replaceAll('-', ''), cents: keypadCents, packed: true }
+  keypadCents = 0
+  $('keypad').hidden = true
+  commit(addItem(state, item))
+  return item.id
+}
+
+const clearRace = async () => {
+  await photoStore('readwrite', store => store.clear()).catch(() => {})
+  photoUrls.forEach(url => URL.revokeObjectURL(url))
+  photoUrls.clear()
+  commit({ ...state, items: [] })
+}
+
+const actions = {
+  'toggle-packed': id => commit(updateItem(state, id, item => ({ packed: !item.packed }))),
+  'remove': id => {
+    if (!confirm('Dieses Spielzeug ganz löschen?')) return
+    photoStore('readwrite', store => store.delete(id)).catch(() => {})
+    commit(removeItem(state, id))
+  },
+  'photo': openCamera,
+  'open-keypad': () => { keypadCents = 0; renderKeypad(); $('keypad').hidden = false },
+  'close-keypad': () => { $('keypad').hidden = true },
+  'backspace': () => { keypadCents = Math.floor(keypadCents / 10); renderKeypad() },
+  'add': addFromKeypad,
+  'add-with-photo': () => openCamera(addFromKeypad()),
+  'reset': () => { if (confirm('Neues Rennen? Alles wird gelöscht.')) clearRace() },
+  'toggle-kid': () => commit({ ...state, kid: !state.kid }),
+}
+
+document.addEventListener('click', event => {
+  const digit = event.target.closest('[data-digit]')?.dataset.digit
+  if (digit) {
+    const next = Number(`${keypadCents}${digit}`)
+    keypadCents = next <= 99999 ? next : keypadCents
+    return renderKeypad()
+  }
+  const target = event.target.closest('[data-action]')
+  if (target) actions[target.dataset.action](target.dataset.id)
+})
+
+$('camera').addEventListener('change', async event => {
+  const [file] = event.target.files
+  const id = photoTargetId
+  event.target.value = ''
+  if (!file || !id) return
+  const blob = await downscale(file)
+  await photoStore('readwrite', store => store.put(blob, id)).catch(() => {})
+  photoUrls.set(id, URL.createObjectURL(blob))
+  render()
+})
+
+const restorePhotos = async () => {
+  await Promise.all(state.items.map(async item => {
+    const blob = await photoStore('readonly', store => store.get(item.id)).catch(() => null)
+    if (blob) photoUrls.set(item.id, URL.createObjectURL(blob))
+  }))
+  render()
+}
+
+const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
+document.addEventListener('pointerdown', keepAwake, { once: true })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake() })
+
+$('track').innerHTML = Array.from({ length: BUDGET / NOTE }, () => '<div class="note"><div class="fill"></div><span>10</span></div>').join('')
+render()
+restorePhotos()
+navigator.storage?.persist?.()
+navigator.serviceWorker?.register('sw.js')
+</script>
+</body>
+</html>
