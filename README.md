@@ -60,3 +60,7 @@ To change the budget, edit `BUDGET` (in cents) at the top of the script in
 GitHub Pages serves the `main` branch from the repository root, so a push to
 `main` is a deploy. Because the service worker answers from its cache first, a
 phone needs two reloads to show a new version.
+
+## License
+
+[MIT](LICENSE)
