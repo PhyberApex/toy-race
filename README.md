@@ -61,6 +61,10 @@ GitHub Pages serves the `main` branch from the repository root, so a push to
 `main` is a deploy. Because the service worker answers from its cache first, a
 phone needs two reloads to show a new version.
 
+## Author
+
+Made by [Janis Walliser (PhyberApex)](https://phyberapex.de).
+
 ## License
 
 [MIT](LICENSE)
